@@ -386,6 +386,8 @@
 </head>
 <body>
 
+<audio id="bg-keep-alive" loop preload="auto" src="silence.wav" style="display:none;"></audio>
+
 <div class="container">
     <!-- 顶部标题与黑白按钮对齐栏 -->
     <div class="title-bar">
@@ -674,6 +676,8 @@
             activeItem.classList.add('active');
             activeItem.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
         }
+
+        updateMediaSession(item);
     }
 
     function enableBackgroundKeepAlive() {
@@ -697,7 +701,89 @@
         } catch(e) {
             console.log("后台保活初始化失败", e);
         }
+
+        // 真正的后台播放保活：让浏览器把当前页面识别为"正在播放媒体"，
+        // 这是Chrome等浏览器豁免后台冻结/节流限制的关键判定依据（跟音乐App用的是同一套机制）
+        try {
+            let bgAudio = document.getElementById('bg-keep-alive');
+            if (bgAudio && bgAudio.paused) {
+                bgAudio.play().catch(function(e) {
+                    console.log("后台音频播放失败:", e);
+                });
+            }
+        } catch(e) {
+            console.log("后台音频保活失败", e);
+        }
+
+        updateMediaSessionState('playing');
     }
+
+    function disableBackgroundKeepAlive() {
+        try {
+            let bgAudio = document.getElementById('bg-keep-alive');
+            if (bgAudio && !bgAudio.paused) {
+                bgAudio.pause();
+            }
+        } catch(e) {
+            console.log("停止后台音频失败", e);
+        }
+        updateMediaSessionState('paused');
+    }
+
+    // 更新锁屏/通知栏的媒体信息，同时注册play/pause控制，让系统正确识别为媒体播放中
+    function updateMediaSession(item) {
+        if (!('mediaSession' in navigator) || !item) return;
+        try {
+            navigator.mediaSession.metadata = new MediaMetadata({
+                title: item.word,
+                artist: item.meaning ? item.meaning.slice(0, 30) : '英语单词朗读器',
+                album: '高效英语单词听写器',
+                artwork: [
+                    { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
+                    { src: 'icon-512.png', sizes: '512x512', type: 'image/png' }
+                ]
+            });
+        } catch(e) {
+            console.log("Media Session 元数据设置失败", e);
+        }
+    }
+
+    function updateMediaSessionState(state) {
+        if (!('mediaSession' in navigator)) return;
+        try {
+            navigator.mediaSession.playbackState = state;
+        } catch(e) {}
+    }
+
+    function initMediaSessionHandlers() {
+        if (!('mediaSession' in navigator)) return;
+        try {
+            navigator.mediaSession.setActionHandler('play', function() {
+                if (!isPlaying) {
+                    startPlay(isAutoMode, isRandomMode);
+                }
+            });
+            navigator.mediaSession.setActionHandler('pause', function() {
+                stopSpeech();
+            });
+            navigator.mediaSession.setActionHandler('stop', function() {
+                stopSpeech();
+            });
+            navigator.mediaSession.setActionHandler('previoustrack', function() {
+                if (wordList.length === 0) return;
+                stopSpeech();
+                selectWord((currentIndex - 1 + wordList.length) % wordList.length);
+            });
+            navigator.mediaSession.setActionHandler('nexttrack', function() {
+                if (wordList.length === 0) return;
+                stopSpeech();
+                selectWord((currentIndex + 1) % wordList.length);
+            });
+        } catch(e) {
+            console.log("Media Session 控制按钮注册失败", e);
+        }
+    }
+    initMediaSessionHandlers();
 
     function playAlertTone(type) {
         try {
@@ -1159,6 +1245,7 @@
         clearTimerLogic(); 
         synth.cancel();
         resetButtonStatus();
+        disableBackgroundKeepAlive();
     }
 
     function resetButtonStatus() {

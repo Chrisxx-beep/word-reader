@@ -1,11 +1,12 @@
-const CACHE_NAME = 'word-reader-cache-v1';
+const CACHE_NAME = 'word-reader-cache-v2';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
   './manifest.json',
   './xlsx.full.min.js',
   './icon-192.png',
-  './icon-512.png'
+  './icon-512.png',
+  './silence.wav'
 ];
 
 // 安装阶段：把所有资源缓存到本地，之后无网络也能打开
