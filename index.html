@@ -1,0 +1,1195 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>高效英语单词听写器 (大师随机全能版)</title>
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#60a5fa">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="单词朗读器">
+    <link rel="apple-touch-icon" href="icon-192.png">
+    <link rel="icon" href="icon-192.png">
+    <script src="xlsx.full.min.js"></script>
+    <style>
+        /* 1. 完美的深浅双色体系变量 */
+        :root {
+            --bg-pure: #f4f9fc;         /* 高明度清爽底色 */
+            --card-bg: #ffffff;         /* 卡片纯白 */
+            --sky-main: #60a5fa;        /* 低饱和度柔和天蓝 */
+            --sky-active: #2563eb;      /* 激活态深天蓝 */
+            --purple-main: #a78bfa;     /* 高级低饱和微醺紫 */
+            --purple-active: #7c3aed;   /* 激活态深紫 */
+            --sky-light: #f0f7ff;       /* 轻盈浅蓝背景 */
+            --sky-alpha: #e0f2fe;       /* 激活态淡蓝 */
+            --success-soft: #34d399;    /* 柔和翠绿 */
+            --stop-soft: #f87171;       /* 柔和淡红 */
+            --text-dark: #334155;       /* 深灰 */
+            --text-muted: #94a3b8;      /* 优雅淡灰 */
+            --shadow-light: 0 10px 30px rgba(14, 165, 233, 0.04);
+            --shadow-btn: 0 4px 14px rgba(14, 165, 233, 0.12);
+            --border-color: #e2e8f0;    /* 浅色边框 */
+        }
+
+        /* 暗黑模式自适应变量 */
+        [data-theme="dark"] {
+            --bg-pure: #121212;         /* 纯黑偏深灰底色 */
+            --card-bg: #1e1e1e;         /* 深灰色卡片 */
+            --sky-light: #1a202c;       /* 深色下拉框/悬停背景 */
+            --sky-alpha: #1e3a8a;       /* 暗黑激活态深蓝 */
+            --text-dark: #e2e8f0;       /* 柔和亮白字 */
+            --text-muted: #718096;      /* 暗金灰色辅助字 */
+            --shadow-light: 0 10px 30px rgba(0, 0, 0, 0.5);
+            --border-color: #2d3748;    /* 暗深色边框 */
+        }
+        
+        * { 
+            box-sizing: border-box; 
+            margin: 0; 
+            padding: 0; 
+            -webkit-tap-highlight-color: transparent; 
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
+            background-color: var(--bg-pure);
+            color: var(--text-dark);
+            padding: 24px 16px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            -webkit-font-smoothing: antialiased;
+            transition: background-color 0.3s ease, color 0.3s ease;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 460px;
+        }
+
+        /* 顶部标题与黑白按钮对齐栏 */
+        .title-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            width: 100%;
+            margin: 12px 0 24px 0;
+        }
+
+        h2 { 
+            font-size: 20px; 
+            font-weight: 600; 
+            color: var(--text-dark); 
+            letter-spacing: 0.5px;
+        }
+
+        /* 顶部黑白切换按钮 */
+        .theme-toggle {
+            background: none;
+            border: none;
+            cursor: pointer;
+            padding: 8px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--text-dark);
+            transition: background-color 0.2s, transform 0.2s;
+        }
+        .theme-toggle:hover {
+            background-color: rgba(128, 128, 128, 0.15);
+        }
+        .theme-toggle svg {
+            width: 24px;
+            height: 24px;
+            fill: currentColor; /* 图标自动跟随文字颜色变色 */
+        }
+        
+        .upload-container {
+            background: var(--card-bg);
+            border: 2px dashed var(--border-color);
+            padding: 24px 16px;
+            border-radius: 18px;
+            margin-bottom: 20px;
+            text-align: center;
+            position: relative; 
+            overflow: hidden;   
+            transition: background-color 0.3s ease, border-color 0.3s ease;
+        }
+        .upload-container label {
+            display: block;
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--sky-main);
+            pointer-events: none; 
+        }
+        .upload-container span {
+            display: block;
+            font-size: 12px;
+            color: var(--text-muted);
+            margin-top: 5px;
+            pointer-events: none;
+        }
+        .upload-container input[type="file"] {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            opacity: 0;
+            cursor: pointer;
+            z-index: 2;
+        }
+
+        /* 扁平化主显示卡片 */
+        .display-card {
+            background: var(--card-bg);
+            border-radius: 24px;
+            padding: 32px 24px;
+            text-align: center;
+            min-height: 210px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            margin-bottom: 20px;
+            box-shadow: var(--shadow-light);
+            position: relative;
+            z-index: 1; 
+            transition: background-color 0.3s ease;
+        }
+
+        /* 新增：经典极简朗读人头像 */
+        .avatar-box {
+            width: 64px;
+            height: 64px;
+            border-radius: 50%;
+            background-color: var(--bg-pure);
+            margin: 0 auto 16px auto;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 1px solid var(--border-color);
+            transition: background-color 0.3s ease, border-color 0.3s ease;
+        }
+        .avatar-box svg {
+            width: 32px;
+            height: 32px;
+            stroke: var(--text-dark); /* 线条颜色自适应：白底深色，黑底白色 */
+            fill: none;
+            stroke-width: 1.5;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+
+        #current-word { 
+            font-size: 38px; 
+            font-weight: 700; 
+            color: var(--text-dark); 
+            margin-bottom: 16px; 
+            letter-spacing: -0.5px;
+        }
+        #current-detail { 
+            font-size: 14px; 
+            color: var(--text-dark); 
+            line-height: 1.75; 
+            white-space: pre-line; 
+            text-align: left;
+        }
+        #current-detail b {
+            color: var(--sky-main);
+            font-weight: 600;
+        }
+        
+        /* 极简面板 */
+        .control-panel {
+            background: var(--card-bg);
+            border-radius: 20px;
+            padding: 4px 18px;
+            margin-bottom: 20px;
+            box-shadow: var(--shadow-light);
+            transition: background-color 0.3s ease;
+        }
+        .setting-row {
+            padding: 16px 0;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 14px;
+            color: var(--text-dark);
+        }
+        .setting-row:not(:last-child) {
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        /* 扁平化无边框拖动条 */
+        .slider-container {
+            width: 55%;
+            display: flex;
+            align-items: center;
+        }
+        .setting-row input[type="range"] { 
+            -webkit-appearance: none;
+            width: 100%; 
+            height: 6px;
+            background: var(--border-color);
+            border-radius: 3px;
+            outline: none;
+            border: none; 
+        }
+        .setting-row input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #ffffff;
+            border: none; 
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15); 
+            cursor: pointer;
+            transition: transform 0.1s;
+        }
+        .setting-row input[type="range"]::-webkit-slider-thumb:active {
+            transform: scale(1.2);
+            background: var(--sky-main);
+        }
+
+        /* 扁平化选择框 */
+        .setting-row select, .setting-row input[type="number"] {
+            padding: 8px 12px;
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            background: var(--sky-light);
+            font-size: 13px;
+            color: var(--text-dark);
+            outline: none;
+            -webkit-appearance: none; 
+            transition: all 0.2s;
+        }
+        
+        .timer-zone {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        /* 呼吸倒计时标签 */
+        #countdown-wrapper {
+            display: none;
+            align-items: center;
+            background: #fff5f5;
+            color: var(--stop-soft);
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 13px;
+            font-weight: 600;
+        }
+
+        .speed-val {
+            font-weight: 600;
+            color: var(--sky-main);
+            min-width: 45px;
+            text-align: right;
+            font-size: 13px;
+        }
+
+        /* 完美扁平化三按钮等宽并排布局 */
+        .controls {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+        button {
+            padding: 14px 8px;
+            font-size: 13px;
+            border: none;
+            border-radius: 14px;
+            cursor: pointer;
+            color: white;
+            font-weight: 600;
+            transition: all 0.25s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            letter-spacing: 0.3px;
+        }
+        button:active { transform: scale(0.95); opacity: 0.92; }
+        .btn-single { background-color: var(--success-soft); }
+        .btn-auto { background-color: var(--sky-main); }
+        .btn-random { background-color: var(--purple-main); }
+        
+        /* 播放中状态下的高亮变色样式 */
+        .btn-auto.playing-active {
+            background-color: var(--sky-active) !important;
+            box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
+        }
+        .btn-random.playing-active {
+            background-color: var(--purple-active) !important;
+            box-shadow: 0 4px 12px rgba(124, 58, 237, 0.25);
+        }
+
+        .btn-stop { background-color: var(--stop-soft); width: 100%; margin-bottom: 32px;}
+
+        /* 清爽无边界列表 */
+        .list-section { 
+            width: 100%;
+        }
+        .list-label {
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--text-muted);
+            margin-bottom: 10px;
+            display: block;
+            letter-spacing: 0.5px;
+        }
+        .modern-list {
+            max-height: 280px;
+            overflow-y: auto;
+            border-radius: 20px;
+            background: var(--card-bg);
+            padding: 6px;
+            box-shadow: var(--shadow-light);
+            transition: background-color 0.3s ease;
+        }
+        .word-item {
+            padding: 14px 16px;
+            margin-bottom: 4px;
+            border-radius: 12px;
+            cursor: pointer;
+            font-size: 14px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: var(--card-bg);
+            border: none;
+            transition: all 0.2s ease;
+            color: var(--text-dark);
+        }
+        .word-item:last-child { margin-bottom: 0; }
+        .word-item:hover {
+            background: var(--sky-light);
+        }
+        .word-item.active {
+            background-color: var(--sky-alpha);
+            color: var(--sky-main);
+            font-weight: 600;
+        }
+        .word-item .item-meaning {
+            color: var(--text-muted);
+            font-size: 13px;
+            max-width: 60%;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .modern-list::-webkit-scrollbar { width: 4px; }
+        .modern-list::-webkit-scrollbar-thumb { background-color: var(--border-color); border-radius: 10px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <!-- 顶部标题与黑白按钮对齐栏 -->
+    <div class="title-bar">
+        <h2>高效英语单词听写器</h2>
+        <button class="theme-toggle" id="theme-toggle" title="切换主题">
+            <svg id="theme-icon" viewBox="0 0 24 24"></svg>
+        </button>
+    </div>
+    
+    <div class="upload-container">
+        <label>点击导入 Excel 单词表</label>
+        <span>支持 .xlsx / .xls / .csv 格式</span>
+        <input type="file" id="excel-file" accept=".xlsx, .xls, .csv">
+    </div>
+
+    <div class="display-card">
+        <!-- 替换：自适应极简线条朗读人像图标 -->
+        <div class="avatar-box">
+            <svg viewBox="0 0 24 24">
+                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                <circle cx="12" cy="7" r="4"></circle>
+            </svg>
+        </div>
+        <div id="current-word">无数据</div>
+        <div id="current-detail" style="text-align: center;">请在上方导入您的 Excel 文件</div>
+    </div>
+
+    <div class="control-panel">
+        <div class="setting-row">
+            <span>🗣️ 英文语速</span>
+            <div class="slider-container">
+                <input type="range" id="en-rate" min="0.5" max="1.2" step="0.05" value="0.85" oninput="updateSpeedDisplay(this.value)">
+            </div>
+            <span class="speed-val" id="speed-value">0.85x</span>
+        </div>
+
+        <div class="setting-row">
+            <span>⏱️ 睡前定时</span>
+            <div id="countdown-wrapper">
+                <span id="countdown-display">⏳ 00:00</span>
+            </div>
+            <div class="timer-zone">
+                <select id="timer-select" onchange="handleTimerSelectChange(this.value)">
+                    <option value="0">不开启</option>
+                    <option value="10">10分钟</option>
+                    <option value="15">15分钟</option>
+                    <option value="20">20分钟</option>
+                    <option value="30">30分钟</option>
+                    <option value="45">45分钟</option>
+                    <option value="60">60分钟</option>
+                    <option value="custom">自定义</option>
+                </select>
+                <div id="custom-timer-container" style="display:none; align-items: center; gap: 4px;">
+                    <input type="number" id="custom-timer-input" min="1" max="1440" placeholder="分" style="width:45px; text-align: center; padding: 6px;">
+                    <button class="btn-inline-confirm" onclick="confirmCustomTimer()" style="padding: 6px 10px; font-size: 11px; background: var(--sky-main); border-radius: 8px; box-shadow:none;">确定</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="controls">
+        <button class="btn-single" onclick="startPlay(false, false)">单个播放</button>
+        <button id="btn-auto" class="btn-auto" onclick="startPlay(true, false)">顺序循环</button>
+        <button id="btn-random" class="btn-random" onclick="startPlay(true, true)">随机循环</button>
+    </div>
+    <button class="btn-stop" onclick="stopSpeech()">暂停 / 停止</button>
+
+    <div class="list-section">
+        <span class="list-label">📋 词汇库列表</span>
+        <div class="modern-list" id="modern-word-list">
+            <div style="text-align: center; color: var(--text-muted); padding: 30px; font-size:13px;">暂无单词，请先上传表格</div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // --- 黑白模式核心切换逻辑 (只在原生基础上附加) ---
+    const themeToggle = document.getElementById('theme-toggle');
+    const themeIcon = document.getElementById('theme-icon');
+    
+    // 太阳与月亮 SVG 矢量路径数据
+    const sunIconPath = `<path d="M12 7c-2.76 0-5 2.24-5 5s2.24 5 5 5 5-2.24 5-5-2.24-5-5-5zM2 13h2c.55 0 1-.45 1-1s-.45-1-1-1H2c-.55 0-1 .45-1 1s.45 1 1 1zm18 0h2c.55 0 1-.45 1-1s-.45-1-1-1h-2c-.55 0-1 .45-1 1s.45 1 1 1zM11 2v2c0 .55.45 1 1 1s1-.45 1-1V2c0-.55-.45-1-1-1s-1 .45-1 1zm0 18v2c0 .55.45 1 1 1s1-.45 1-1v-2c0-.55-.45-1-1-1s-1 .45-1 1zM5.99 4.58c-.39-.39-1.03-.39-1.41 0s-.39 1.03 0 1.41l1.06 1.06c.39.39 1.03.39 1.41 0s.39-1.03 0-1.41L5.99 4.58zm12.37 12.37c-.39-.39-1.03-.39-1.41 0s-.39 1.03 0 1.41l1.06 1.06c.39.39 1.03.39 1.41 0s.39-1.03 0-1.41l-1.06-1.06zm1.06-12.37c-.39-.39-1.03-.39-1.41 0l-1.06 1.06c-.39.39-.39 1.03 0 1.41s1.03.39 1.41 0l1.06-1.06c.39-.39.39-1.03 0-1.41zm-12.37 12.37c-.39-.39-1.03-.39-1.41 0l-1.06 1.06c-.39.39-.39 1.03 0 1.41s1.03.39 1.41 0l1.06-1.06c.39-.39.39-1.03 0-1.41z"/>`;
+    const moonIconPath = `<path d="M12.3 22c5.52 0 10-4.48 10-10 0-2.2-.72-4.24-1.93-5.91-.38-.53-1.1-.39-1.28.23-.97 3.33-4.01 5.76-7.6 5.76-3.59 0-6.63-2.43-7.6-5.76-.18-.62-.9-.76-1.28-.23C1.42 7.76 1 9.8 1 12c0 5.52 4.48 10 10 10z"/>`;
+
+    function setTheme(theme) {
+        if (theme === 'dark') {
+            document.documentElement.setAttribute('data-theme', 'dark');
+            themeIcon.innerHTML = sunIconPath;
+            localStorage.setItem('theme', 'dark');
+        } else {
+            document.documentElement.removeAttribute('data-theme');
+            themeIcon.innerHTML = moonIconPath;
+            localStorage.setItem('theme', 'light');
+        }
+    }
+
+    // 初始化载入偏好
+    const savedTheme = localStorage.getItem('theme') || 'light';
+    setTheme(savedTheme);
+
+    themeToggle.addEventListener('click', () => {
+        const currentTheme = document.documentElement.getAttribute('data-theme');
+        setTheme(currentTheme === 'dark' ? 'light' : 'dark');
+    });
+
+    // --- 原生核心业务逻辑 (保持100%原样不更改) ---
+    let wordList = [];       // 原始导入文件解析出的单词列表
+    let playOrder = [];      // 实际播放的索引序列（用于支持随机或顺序）
+    let orderIndex = 0;      // 在实际播放序列中的当前位置指针
+    let currentIndex = 0;    // 当前正在播放的原始单词列表里的真实索引
+    
+    let isPlaying = false;
+    let isAutoMode = false; 
+    let isRandomMode = false; // 是否处于随机乱序模式
+    
+    let synth = window.speechSynthesis;
+    let audioCtx = null; 
+    let keepAliveNode = null; 
+    
+    let targetTime = null; 
+    let countdownIntervalId = null; 
+    let selectedMinutes = 0; 
+
+    function updateSpeedDisplay(val) {
+        document.getElementById('speed-value').innerText = parseFloat(val).toFixed(2) + 'x';
+    }
+
+    function handleTimerSelectChange(val) {
+        let container = document.getElementById('custom-timer-container');
+        if (val === 'custom') {
+            container.style.display = 'flex';
+        } else {
+            container.style.display = 'none';
+            selectedMinutes = parseInt(val);
+            if (isPlaying && isAutoMode && selectedMinutes > 0) {
+                initTimer(selectedMinutes);
+            } else if (selectedMinutes === 0) {
+                clearTimerLogic();
+            }
+        }
+    }
+
+    function confirmCustomTimer() {
+        let inputVal = parseInt(document.getElementById('custom-timer-input').value);
+        if (!inputVal || inputVal <= 0) {
+            alert("请输入有效的分钟数！");
+            return;
+        }
+        selectedMinutes = inputVal;
+        alert(`已定定制时：${selectedMinutes} 分钟。开启循环或随机播放即可激活！`);
+        
+        if (isPlaying && isAutoMode) {
+            initTimer(selectedMinutes);
+        }
+    }
+
+    function initTimer(minutes) {
+        clearTimerLogic(); 
+        
+        let msRemaining = minutes * 60 * 1000;
+        targetTime = Date.now() + msRemaining;
+        
+        let cdWrapper = document.getElementById('countdown-wrapper');
+        let cdDisplay = document.getElementById('countdown-display');
+        cdWrapper.style.display = 'flex';
+
+        function updateCountdown() {
+            let now = Date.now();
+            let diff = targetTime - now;
+            if (diff <= 0) {
+                stopSpeech();
+                clearTimerLogic();
+                alert("⏱️ 定时时间到，播放器已自动关闭，祝您晚安！");
+                return;
+            }
+            let totalSecs = Math.ceil(diff / 1000);
+            let m = Math.floor(totalSecs / 60);
+            let s = totalSecs % 60;
+            cdDisplay.innerText = `⏳ ${m}:${s < 10 ? '0'+s : s}`;
+        }
+
+        updateCountdown();
+        countdownIntervalId = setInterval(updateCountdown, 1000);
+    }
+
+    function clearTimerLogic() {
+        if (countdownIntervalId) {
+            clearInterval(countdownIntervalId);
+            countdownIntervalId = null;
+        }
+        let cdWrapper = document.getElementById('countdown-wrapper');
+        cdWrapper.style.display = 'none';
+    }
+
+    document.getElementById('excel-file').addEventListener('change', function(e) {
+        let files = e.target.files;
+        if(files.length == 0) return;
+        let f = files[0];
+        
+        let reader = new FileReader();
+        reader.onload = function(e) {
+            try {
+                let data = new Uint8Array(e.target.result);
+                let workbook = XLSX.read(data, {type: 'array'});
+                let firstSheetName = workbook.SheetNames[0];
+                let worksheet = workbook.Sheets[firstSheetName];
+                let json = XLSX.utils.sheet_to_json(worksheet, {header: 1});
+                
+                wordList = [];
+                json.forEach((row, index) => {
+                    if(row[0] && String(row[0]).trim() !== "") {
+                        if(index === 0 && (String(row[0]).includes("单词") || String(row[0]).toLowerCase() === "word")) return;
+                        
+                        wordList.push({
+                            word: String(row[0]).trim(),
+                            meaning: row[1] ? String(row[1]).trim() : '',
+                            phrase: row[2] ? String(row[2]).trim() : '',
+                            example: row[3] ? String(row[3]).trim() : '' 
+                        });
+                    }
+                });
+
+                if(wordList.length > 0) {
+                    renderModernList();
+                    currentIndex = 0;
+                    orderIndex = 0;
+                    initDefaultOrder();
+                    updateDisplay();
+                } else {
+                    alert("未解析到有效单词。");
+                }
+            } catch (err) {
+                alert("文件解析错误，请确保上传标准的 Excel 文件。");
+            }
+        };
+        reader.readAsArrayBuffer(f);
+    });
+
+    function initDefaultOrder() {
+        playOrder = [];
+        for (let i = 0; i < wordList.length; i++) {
+            playOrder.push(i);
+        }
+    }
+
+    // 洗牌算法：彻底打乱索引
+    function shuffleOrder() {
+        initDefaultOrder();
+        for (let i = playOrder.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [playOrder[i], playOrder[j]] = [playOrder[j], playOrder[i]];
+        }
+    }
+
+    function renderModernList() {
+        let container = document.getElementById('modern-word-list');
+        container.innerHTML = '';
+        wordList.forEach((item, index) => {
+            let div = document.createElement('div');
+            div.className = `word-item ${index === currentIndex ? 'active' : ''}`;
+            div.id = `word-item-${index}`;
+            div.onclick = () => selectWord(index);
+            
+            div.innerHTML = `
+                <span>${index + 1}. ${item.word}</span>
+                <span class="item-meaning">${item.meaning}</span>
+            `;
+            container.appendChild(div);
+        });
+    }
+
+    function updateDisplay() {
+        if(wordList.length === 0) return;
+        let item = wordList[currentIndex];
+        document.getElementById('current-word').innerText = item.word;
+        
+        let detailHtml = `<b>【意思】</b>${item.meaning}<br><b>【词组】</b>${item.phrase || '无'}`;
+        if(item.example) {
+            detailHtml += `<br><b>【例句】</b>${item.example}`;
+        }
+        document.getElementById('current-detail').innerHTML = detailHtml;
+        
+        document.querySelectorAll('.word-item').forEach(el => el.classList.remove('active'));
+        let activeItem = document.getElementById(`word-item-${currentIndex}`);
+        if(activeItem) {
+            activeItem.classList.add('active');
+            activeItem.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        }
+    }
+
+    function enableBackgroundKeepAlive() {
+        try {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+            if (!keepAliveNode) {
+                keepAliveNode = audioCtx.createOscillator();
+                let gain = audioCtx.createGain();
+                keepAliveNode.type = 'sine';
+                keepAliveNode.frequency.setValueAtTime(1, audioCtx.currentTime); 
+                gain.gain.setValueAtTime(0.0001, audioCtx.currentTime); 
+                keepAliveNode.connect(gain);
+                gain.connect(audioCtx.destination);
+                keepAliveNode.start();
+            }
+        } catch(e) {
+            console.log("后台保活初始化失败", e);
+        }
+    }
+
+    function playAlertTone(type) {
+        try {
+            enableBackgroundKeepAlive();
+            let osc = audioCtx.createOscillator();
+            let gainNode = audioCtx.createGain();
+            osc.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+
+            let now = audioCtx.currentTime;
+
+            if (type === 'bell') {
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(987.77, now); 
+                gainNode.gain.setValueAtTime(0.15, now);
+                gainNode.gain.exponentialRampToValueAtTime(0.001, now + 0.6);
+                osc.start(now);
+                osc.stop(now + 0.6);
+            } else if (type === 'double') {
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(587.33, now); 
+                osc.frequency.setValueAtTime(880.00, now + 0.08); 
+                gainNode.gain.setValueAtTime(0.12, now);
+                gainNode.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+                osc.start(now);
+                osc.stop(now + 0.25);
+            }
+        } catch(e) {
+            console.log("音频生成异常: ", e);
+        }
+    }
+
+    function cleanAndTokenizeTextEn(text) {
+        if (!text) return [];
+        let cleanText = text.replace(/[\(\)（）]/g, ' ');
+
+        cleanText = cleanText.replace(/\b1st\b/gi, " first ");
+        cleanText = cleanText.replace(/\b2nd\b/gi, " second ");
+        cleanText = cleanText.replace(/\b3rd\b/gi, " third ");
+        cleanText = cleanText.replace(/\b([4-9]|\d{2,})th\b/gi, function(m) {
+            let num = parseInt(m);
+            const ordinals = {4:"fourth",5:"fifth",6:"sixth",7:"seventh",8:"eighth",9:"ninth",10:"tenth"};
+            return " " + (ordinals[num] || m) + " ";
+        });
+        
+        cleanText = cleanText.replace(/\b0\b/g, " zero ");
+        cleanText = cleanText.replace(/\b1\b/g, " one ");
+        cleanText = cleanText.replace(/\b2\b/g, " two ");
+        cleanText = cleanText.replace(/\b3\b/g, " three ");
+        cleanText = cleanText.replace(/\b4\b/g, " four ");
+        cleanText = cleanText.replace(/\b5\b/g, " five ");
+        cleanText = cleanText.replace(/\b6\b/g, " six ");
+        cleanText = cleanText.replace(/\b7\b/g, " seven ");
+        cleanText = cleanText.replace(/\b8\b/g, " eight ");
+        cleanText = cleanText.replace(/\b9\b/g, " nine ");
+        cleanText = cleanText.replace(/\b10\b/g, " ten ");
+
+        return baseTokenizer(cleanText);
+    }
+
+    function cleanAndTokenizeTextZh(text) {
+        if (!text) return [];
+        let cleanText = text.replace(/[\(\)（）]/g, ' ');
+        return baseTokenizer(cleanText);
+    }
+
+    function baseTokenizer(cleanText) {
+        let segments = [];
+        let parts = cleanText.split('/');
+        
+        parts.forEach((part, index) => {
+            let trimmed = part.trim();
+            if (!trimmed) return;
+            
+            trimmed = trimmed.replace(/\bsth\b/gi, " something ");
+            trimmed = trimmed.replace(/\bsb\b/gi, " somebody ");
+            trimmed = trimmed.replace(/\+/g, " 加 ");
+            
+            segments.push({ type: 'text', content: trimmed });
+            
+            if (index < parts.length - 1) {
+                segments.push({ type: 'pause', duration: 400 }); 
+            }
+        });
+        return segments;
+    }
+
+    function parseMixedMeaning(meaningStr) {
+        if (!meaningStr) return [];
+        let partOfSpeechRegex = /(n\.|adj\.|adv\.|vt\.|vi\.|v\.|prep\.|pron\.|conj\.|num\.|art\.)/ig;
+        
+        let queue = [];
+        let lastIndex = 0;
+        let match;
+
+        while ((match = partOfSpeechRegex.exec(meaningStr)) !== null) {
+            let matchIndex = match.index;
+            if (matchIndex > lastIndex) {
+                let textSegment = meaningStr.substring(lastIndex, matchIndex).trim();
+                if (textSegment) {
+                    queue.push({ type: 'zh', content: textSegment });
+                }
+            }
+            queue.push({ type: 'part', content: match[0] });
+            lastIndex = partOfSpeechRegex.lastIndex;
+        }
+
+        if (lastIndex < meaningStr.length) {
+            let textSegment = meaningStr.substring(lastIndex).length ? meaningStr.substring(lastIndex).trim() : '';
+            if (textSegment) {
+                queue.push({ type: 'zh', content: textSegment });
+            }
+        }
+
+        return queue;
+    }
+
+    // 正确解析例句，防止被误认
+    function parsePhrases(phraseStr) {
+        if (!phraseStr || phraseStr.trim() === "") return [];
+        let lines = phraseStr.split(/\n+/);
+        let result = [];
+        
+        lines.forEach(line => {
+            line = line.trim();
+            if (!line) return;
+            let chineseStartIndex = line.search(/[\u4e00-\u9fa5]/);
+            if (chineseStartIndex !== -1) {
+                let enPart = line.substring(0, chineseStartIndex).trim();
+                let zhPart = line.substring(chineseStartIndex).trim();
+                result.push({ en: enPart, zh: zhPart });
+            } else {
+                result.push({ en: line, zh: '' });
+            }
+        });
+        return result;
+    }
+
+    function parseExampleGroups(exampleStr) {
+        if (!exampleStr || exampleStr.trim() === "") return [];
+        let lines = exampleStr.split(/\n+/);
+        let groups = [];
+
+        lines.forEach(line => {
+            line = line.trim();
+            if (!line) return;
+
+            let colonIndex = line.indexOf('：');
+            if (colonIndex === -1) colonIndex = line.indexOf(':');
+
+            let structurePart = '';
+            let remainingPart = line;
+
+            if (colonIndex !== -1) {
+                structurePart = line.substring(0, colonIndex).trim();
+                remainingPart = line.substring(colonIndex + 1).trim();
+            }
+
+            let chineseStartIndex = remainingPart.search(/[\u4e00-\u9fa5]/);
+            let enSentence = remainingPart;
+            let zhMeaning = '';
+
+            if (chineseStartIndex !== -1) {
+                enSentence = remainingPart.substring(0, chineseStartIndex).trim();
+                zhMeaning = remainingPart.substring(chineseStartIndex).trim();
+            }
+
+            let structEn = structurePart;
+            let structZh = '';
+            let structSplitIndex = structurePart.search(/[\u4e00-\u9fa5]/);
+            if (structSplitIndex !== -1) {
+                structEn = structurePart.substring(0, structSplitIndex).trim();
+                structZh = structurePart.substring(structSplitIndex).trim();
+            }
+
+            groups.push({
+                hasStructure: !!structurePart,
+                structEn: structEn,
+                structZh: structZh,
+                en: enSentence,
+                zh: zhMeaning
+            });
+        });
+
+        return groups;
+    }
+
+    function startPlay(autoMode, randomMode) {
+        if(wordList.length === 0) return;
+        stopSpeech(); 
+        
+        isPlaying = true;
+        isAutoMode = autoMode;
+        isRandomMode = randomMode;
+
+        enableBackgroundKeepAlive(); 
+
+        if (isAutoMode && selectedMinutes > 0 && !countdownIntervalId) {
+            initTimer(selectedMinutes);
+        }
+
+        // 产品思路核心交互：根据不同模式分配不同的序列并改变按钮提示状态与颜色
+        if (isAutoMode) {
+            if (isRandomMode) {
+                shuffleOrder(); // 随机打乱列表
+                orderIndex = 0;
+                currentIndex = playOrder[orderIndex]; // 从乱序后的第一个开始
+                
+                let btnRand = document.getElementById('btn-random');
+                btnRand.innerText = "● 随机循环中...";
+                btnRand.classList.add('playing-active'); // 变色
+            } else {
+                initDefaultOrder(); // 恢复正常顺序
+                // 如果用户手动点击了某个词之后点顺序循环，就从该词继续往后，否则重头开始
+                let foundIndex = playOrder.indexOf(currentIndex);
+                orderIndex = foundIndex !== -1 ? foundIndex : 0;
+                currentIndex = playOrder[orderIndex];
+                
+                let btnAuto = document.getElementById('btn-auto');
+                btnAuto.innerText = "● 顺序循环中...";
+                btnAuto.classList.add('playing-active'); // 变色
+            }
+        } else {
+            // 单个播放模式
+            initDefaultOrder();
+            let foundIndex = playOrder.indexOf(currentIndex);
+            orderIndex = foundIndex !== -1 ? foundIndex : 0;
+        }
+
+        playProcess();
+    }
+
+    function playProcess() {
+        if(!isPlaying || orderIndex >= playOrder.length) {
+            resetButtonStatus();
+            return;
+        }
+
+        currentIndex = playOrder[orderIndex]; // 获取真实的单词下标
+        updateDisplay();
+        
+        let item = wordList[currentIndex];
+        let enRate = document.getElementById('en-rate').value;
+        
+        playAlertTone('bell'); 
+
+        setTimeout(function() {
+            if(!isPlaying) return;
+            
+            let utterWord = new SpeechSynthesisUtterance(item.word);
+            utterWord.lang = 'en-US';
+            utterWord.rate = enRate;
+
+            utterWord.onend = function() {
+                if(!isPlaying) return;
+
+                setTimeout(function() {
+                    if(!isPlaying) return;
+                    
+                    let meaningQueue = parseMixedMeaning(item.meaning);
+                    executeMeaningQueue(meaningQueue, 0, item.phrase, item.example, enRate);
+
+                }, 1000); 
+            };
+            synth.speak(utterWord);
+        }, 350);
+    }
+
+    function executeMeaningQueue(queue, qIndex, phraseStr, exampleStr, enRate) {
+        if (!isPlaying) return;
+        
+        if (qIndex >= queue.length) {
+            let phrases = parsePhrases(phraseStr);
+            if (phrases.length > 0) {
+                setTimeout(function() {
+                    playPhraseQueue(phrases, 0, exampleStr, enRate);
+                }, 800); 
+            } else {
+                checkAndPlayExamples(exampleStr, enRate);
+            }
+            return;
+        }
+
+        let item = queue[qIndex];
+
+        if (item.type === 'part') {
+            let letters = item.content.replace('.', '').split('').join(' '); 
+            let utterPart = new SpeechSynthesisUtterance(letters);
+            utterPart.lang = 'en-US';
+            utterPart.rate = 0.70; 
+
+            utterPart.onend = function() {
+                if (!isPlaying) return;
+                setTimeout(function() {
+                    executeMeaningQueue(queue, qIndex + 1, phraseStr, exampleStr, enRate);
+                }, 500);
+            };
+            synth.speak(utterPart);
+
+        } else if (item.type === 'zh') {
+            let tokens = cleanAndTokenizeTextZh(item.content);
+            executeSpeechTokens(tokens, 0, 'zh-CN', 0.95, function() {
+                setTimeout(function() {
+                    executeMeaningQueue(queue, qIndex + 1, phraseStr, exampleStr, enRate);
+                }, 400);
+            });
+        }
+    }
+
+    function playPhraseQueue(phrases, index, exampleStr, enRate) {
+        if (!isPlaying) return;
+        if (index >= phrases.length) {
+            checkAndPlayExamples(exampleStr, enRate);
+            return;
+        }
+
+        let currentPhrase = phrases[index];
+        let enTokens = cleanAndTokenizeTextEn(currentPhrase.en);
+
+        executeSpeechTokens(enTokens, 0, 'en-US', enRate, function() {
+            if (!isPlaying) return;
+
+            if (currentPhrase.zh) {
+                setTimeout(function() {
+                    if (!isPlaying) return;
+                    
+                    let zhTokens = cleanAndTokenizeTextZh(currentPhrase.zh);
+                    executeSpeechTokens(zhTokens, 0, 'zh-CN', 0.95, function() {
+                        setTimeout(function() {
+                            playPhraseQueue(phrases, index + 1, exampleStr, enRate);
+                        }, 1000);
+                    });
+
+                }, 700); 
+            } else {
+                setTimeout(function() {
+                    playPhraseQueue(phrases, index + 1, exampleStr, enRate);
+                }, 1000);
+            }
+        });
+    }
+
+    function checkAndPlayExamples(exampleStr, enRate) {
+        if (!isPlaying) return;
+        let groups = parseExampleGroups(exampleStr);
+        if (groups.length > 0) {
+            setTimeout(function() {
+                if (!isPlaying) return;
+                
+                playAlertTone('double');
+                
+                setTimeout(function() {
+                    executeExampleGroupsQueue(groups, 0, enRate);
+                }, 1200);
+                
+            }, 1600);
+        } else {
+            finishOneWord();
+        }
+    }
+
+    function executeExampleGroupsQueue(groups, gIndex, enRate) {
+        if (!isPlaying) return;
+        if (gIndex >= groups.length) {
+            finishOneWord();
+            return;
+        }
+
+        let currentGroup = groups[gIndex];
+        
+        if (currentGroup.hasStructure) {
+            let structEnTokens = cleanAndTokenizeTextEn(currentGroup.structEn);
+            executeSpeechTokens(structEnTokens, 0, 'en-US', enRate, function() {
+                setTimeout(function() {
+                    if (!isPlaying) return;
+                    let structZhTokens = cleanAndTokenizeTextZh(currentGroup.structZh);
+                    executeSpeechTokens(structZhTokens, 0, 'zh-CN', 0.95, function() {
+                        setTimeout(function() {
+                            playGroupEnglish(currentGroup, groups, gIndex, enRate);
+                        }, 1400);
+                    });
+                }, 450);
+            });
+        } else {
+            playGroupEnglish(currentGroup, groups, gIndex, enRate);
+        }
+    }
+
+    function playGroupEnglish(currentGroup, groups, gIndex, enRate) {
+        if (!isPlaying) return;
+        
+        let enTokens = cleanAndTokenizeTextEn(currentGroup.en);
+        executeSpeechTokens(enTokens, 0, 'en-US', enRate, function() {
+            
+            if (currentGroup.zh) {
+                setTimeout(function() {
+                    let zhTokens = cleanAndTokenizeTextZh(currentGroup.zh);
+                    executeSpeechTokens(zhTokens, 0, 'zh-CN', 0.95, function() {
+                        setTimeout(function() {
+                            executeExampleGroupsQueue(groups, gIndex + 1, enRate);
+                        }, 1600);
+                    });
+                }, 450);
+            } else {
+                setTimeout(function() {
+                    executeExampleGroupsQueue(groups, gIndex + 1, enRate);
+                }, 1600);
+            }
+        });
+    }
+
+    function executeSpeechTokens(tokens, tIndex, defaultLang, defaultRate, onChainEnd) {
+        if (!isPlaying) return;
+        if (tIndex >= tokens.length) {
+            if (onChainEnd) onChainEnd();
+            return;
+        }
+
+        let token = tokens[tIndex];
+        if (token.type === 'pause') {
+            setTimeout(function() {
+                executeSpeechTokens(tokens, tIndex + 1, defaultLang, defaultRate, onChainEnd);
+            }, token.duration);
+        } else if (token.type === 'text') {
+            let utter = new SpeechSynthesisUtterance(token.content);
+            utter.lang = defaultLang;
+            utter.rate = defaultRate;
+            utter.onend = function() {
+                executeSpeechTokens(tokens, tIndex + 1, defaultLang, defaultRate, onChainEnd);
+            };
+            synth.speak(utter);
+        }
+    }
+
+    function finishOneWord() {
+        if(!isPlaying) return;
+
+        if (isAutoMode) {
+            // 2.5秒词间停顿
+            setTimeout(function() {
+                orderIndex++;
+                if(orderIndex < playOrder.length) {
+                    playProcess();
+                } else {
+                    isPlaying = false;
+                    resetButtonStatus();
+                    clearTimerLogic();
+                    alert("当前播放队列中的所有单词已播放完毕！");
+                }
+            }, 2500);
+        } else {
+            isPlaying = false;
+            resetButtonStatus();
+        }
+    }
+
+    function stopSpeech() {
+        isPlaying = false;
+        clearTimerLogic(); 
+        synth.cancel();
+        resetButtonStatus();
+    }
+
+    function resetButtonStatus() {
+        let btnAuto = document.getElementById('btn-auto');
+        btnAuto.innerText = "顺序循环";
+        btnAuto.classList.remove('playing-active');
+
+        let btnRand = document.getElementById('btn-random');
+        btnRand.innerText = "随机循环";
+        btnRand.classList.remove('playing-active');
+    }
+
+    function selectWord(index) {
+        stopSpeech();
+        currentIndex = index;
+        // 如果用户在非播放状态下手动选择了一个单词，重置为顺序索引
+        initDefaultOrder();
+        let foundIndex = playOrder.indexOf(currentIndex);
+        orderIndex = foundIndex !== -1 ? foundIndex : 0;
+        updateDisplay();
+    }
+
+    // 注册 Service Worker，实现离线可用（像原生App一样）
+    if ('serviceWorker' in navigator) {
+        window.addEventListener('load', function() {
+            navigator.serviceWorker.register('service-worker.js').catch(function(err) {
+                console.log('Service Worker 注册失败:', err);
+            });
+        });
+    }
+</script>
+
+</body>
+</html>
